@@ -27,9 +27,6 @@ For more information see [README](/crates/maudio-sys/README.md) on maudio-sys.
 LLVM / Clang
 - Required to compile the C library and to generate Rust bindings; on Windows, this means installing LLVM (clang) in addition to Visual Studio.
 
-### Minimum Supported Rust Version (MSRV)
-The minimum supported Rust version is **1.71**
-
 ### Status of cross-platform compatibility
 
 `maudio` is assumed compatible with all 32 and 64 bit Unix and Windows targets as long as they can pregenerate bindings
@@ -70,6 +67,10 @@ Prebuilt static libraries can be found in the `Release` section on the Github re
 ## Custom audio backends (see examples)
 - ASIO
 - SDL2
+
+```
+The audio backend is selected at runtime, and miniaudio automatically selects a suitable one. Unless a custom backend is loaded, or you want to use a specific one, there should be no need for any compile time checks. A Null or Custom backends will never be selected automatically if a built in backend is already available. They will need to be selected manually.
+```
 
 ## How to use
 
