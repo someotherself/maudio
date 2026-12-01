@@ -11,7 +11,7 @@ use crate::{
         Backend,
     },
     context::{Context, ContextBuilder},
-    device::{device_id::DeviceId, Device, DeviceInner},
+    device::{device_id::DeviceId, Device, DeviceInner, Play},
     engine::{
         engine_cb_notif::engine_notification_callback,
         process_cb::{
@@ -86,7 +86,7 @@ impl EngineBuilder {
     }
 
     // If set, the caller is responsible for calling ma_engine_data_callback() in the device's data callback.
-    pub fn device(&mut self, device: &Device<f32>) -> &mut Self {
+    pub fn device(&mut self, device: &Device<Play<f32>>) -> &mut Self {
         self.inner.pDevice = device.to_raw();
         self.device = Some(device.inner.clone());
         self

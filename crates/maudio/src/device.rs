@@ -39,12 +39,40 @@ pub mod device_type;
 ///
 /// Manages the lifetime of a `ma_device` and provides control over
 /// playback, capture, and device state.
-pub struct Device<F: PcmFormat> {
+pub struct Device<T: DeviceMode> {
     pub(crate) inner: Arc<DeviceInner>,
-    _format: PhantomData<F>,
+    _format: PhantomData<T>,
     // Device cannot be sync.
     _not_sync: PhantomData<Cell<()>>,
 }
+
+mod sealed {
+    use crate::{
+        device::{Capt, Play},
+        pcm_frames::PcmFormat,
+    };
+
+    pub trait Sealed {}
+
+    impl<F: PcmFormat> Sealed for Play<F> {}
+    impl<P: PcmFormat> Sealed for Capt<P> {}
+    impl<F: PcmFormat, P: PcmFormat> Sealed for (Play<F>, Capt<P>) {}
+}
+
+/// Marker that describes the type of audio Device
+///
+/// [`Play`], [`Capt`], or both.
+pub trait DeviceMode: sealed::Sealed {}
+
+/// Describes an audio [`Device`] with playback capabilities
+pub struct Play<F: PcmFormat>(PhantomData<F>);
+
+/// Describes an audio [`Device`] with capture capabilities
+pub struct Capt<P: PcmFormat>(PhantomData<P>);
+
+impl<F: PcmFormat> DeviceMode for Play<F> {}
+impl<P: PcmFormat> DeviceMode for Capt<P> {}
+impl<F: PcmFormat, P: PcmFormat> DeviceMode for (Play<F>, Capt<P>) {}
 
 #[doc(hidden)]
 pub struct DeviceInner {
@@ -72,7 +100,7 @@ impl Binding for DeviceInner {
 unsafe impl Send for DeviceInner {}
 unsafe impl Sync for DeviceInner {}
 
-impl<F: PcmFormat> Binding for Device<F> {
+impl<T: DeviceMode> Binding for Device<T> {
     type Raw = *mut sys::ma_device;
 
     fn to_raw(&self) -> Self::Raw {
@@ -133,14 +161,13 @@ pub(crate) mod private_device {
     use maudio_sys::ffi as sys;
 
     use crate::{
-        device::{AsDevicePtr, CallBackDevice, Device, DeviceRef},
-        pcm_frames::PcmFormat,
+        device::{AsDevicePtr, CallBackDevice, Device, DeviceMode, DeviceRef},
         Binding,
     };
 
     // Controls the Device functions that can be called from the data callback
     pub trait DeviceControl {}
-    impl<F: PcmFormat> DeviceControl for Device<F> {}
+    impl<T: DeviceMode> DeviceControl for Device<T> {}
     impl DeviceControl for DeviceRef<'_> {}
 
     pub trait DevicePtrProvider<T: ?Sized> {
@@ -151,8 +178,8 @@ pub(crate) mod private_device {
     pub struct DeviceRefProvider;
     pub struct CallBackDeviceRefProvider;
 
-    impl<F: PcmFormat> DevicePtrProvider<Device<F>> for DeviceProvider {
-        fn as_device_ptr(t: &Device<F>) -> *mut sys::ma_device {
+    impl<T: DeviceMode> DevicePtrProvider<Device<T>> for DeviceProvider {
+        fn as_device_ptr(t: &Device<T>) -> *mut sys::ma_device {
             t.to_raw()
         }
     }
@@ -178,7 +205,7 @@ pub trait AsDevicePtr {
     type __PtrProvider: private_device::DevicePtrProvider<Self>;
 }
 
-impl<F: PcmFormat> AsDevicePtr for Device<F> {
+impl<T: DeviceMode> AsDevicePtr for Device<T> {
     type __PtrProvider = private_device::DeviceProvider;
 }
 
@@ -186,7 +213,7 @@ impl<'a> AsDevicePtr for DeviceRef<'a> {
     type __PtrProvider = private_device::DeviceRefProvider;
 }
 
-impl<F: PcmFormat> DeviceOps for Device<F> {}
+impl<T: DeviceMode> DeviceOps for Device<T> {}
 impl DeviceOps for DeviceRef<'_> {}
 impl DeviceOps for CallBackDevice {}
 
@@ -283,7 +310,7 @@ pub trait DeviceOps: AsDevicePtr {
 }
 
 // Device only methods
-impl<F: PcmFormat> Device<F> {
+impl<T: DeviceMode> Device<T> {
     /// Starts the device.
     ///
     /// Begins audio processing.
@@ -327,7 +354,7 @@ impl<F: PcmFormat> Device<F> {
 }
 
 // Private methods
-impl<F: PcmFormat> Device<F> {
+impl<T: DeviceMode> Device<T> {
     pub(crate) fn new_with_config<B: AsDeviceBuilder + ?Sized>(
         config: &B,
         context: Option<DeviceContextStore>,
@@ -436,7 +463,7 @@ pub(crate) mod device_ffi {
             device_info::DeviceInfo,
             device_state::DeviceState,
             device_type::DeviceType,
-            private_device, AsDevicePtr, Device,
+            private_device, AsDevicePtr, Device, DeviceMode,
         },
         logging::LogRef,
         pcm_frames::PcmFormat,
@@ -504,7 +531,7 @@ pub(crate) mod device_ffi {
     // Callback: not safe
     // Theadsafe: not safe
     #[inline]
-    pub fn ma_device_get_log<F: PcmFormat>(device: &Device<F>) -> LogRef<'_> {
+    pub fn ma_device_get_log<T: DeviceMode>(device: &Device<T>) -> LogRef<'_> {
         let ptr = unsafe { sys::ma_device_get_log(device.to_raw()) };
 
         LogRef {

@@ -78,7 +78,7 @@ use crate::{
         },
         device_id::DeviceId,
         device_type::{DeviceShareMode, DeviceType},
-        CallBackDevice, Device,
+        CallBackDevice, Capt, Device, Play,
     },
     engine::process_cb::{CustomBackendState, ErasedBackendState},
     pcm_frames::{MaSampleFormat, PcmFormat, S24Packed},
@@ -1134,7 +1134,7 @@ impl<F: PcmFormat> PlaybackDeviceBuilder<F> {
     ///
     /// Panics are trapped to avoid unwinding across the FFI boundary. After a
     /// panic, the callback is poisoned and will no longer run user code.
-    pub fn with_callback<C>(&mut self, f: C) -> MaResult<Device<F>>
+    pub fn with_callback<C>(&mut self, f: C) -> MaResult<Device<Play<F>>>
     where
         C: FnMut(CallBackDevice, &mut [F::StorageUnit]) + Send + 'static,
     {
@@ -1231,7 +1231,7 @@ impl<F: PcmFormat> CaptureDeviceBuilder<F> {
     ///
     /// Panics are trapped to avoid unwinding across the FFI boundary. After a
     /// panic, the callback is poisoned and will no longer run user code.
-    pub fn with_callback<C>(&mut self, f: C) -> MaResult<Device<F>>
+    pub fn with_callback<C>(&mut self, f: C) -> MaResult<Device<Capt<F>>>
     where
         C: FnMut(CallBackDevice, &[F::StorageUnit]) + Send + 'static,
     {
@@ -1331,7 +1331,7 @@ impl<F: MaSampleFormat, P: MaSampleFormat> DuplexDeviceBuilder<F, P> {
     ///
     /// Panics are trapped to avoid unwinding across the FFI boundary. After a
     /// panic, the callback is poisoned and will no longer run user code.
-    pub fn with_callback<C>(&mut self, f: C) -> MaResult<Device<F>>
+    pub fn with_callback<C>(&mut self, f: C) -> MaResult<Device<(Play<F>, Capt<P>)>>
     where
         C: FnMut(CallBackDevice, &mut [F::StorageUnit], &[P::StorageUnit]) + Send + 'static,
     {
@@ -1435,7 +1435,7 @@ impl<F: PcmFormat> LoopbackDeviceBuilder<F> {
     ///
     /// Panics are trapped to avoid unwinding across the FFI boundary. After a
     /// panic, the callback is poisoned and will no longer run user code.
-    pub fn with_callback<C>(&mut self, f: C) -> MaResult<Device<F>>
+    pub fn with_callback<C>(&mut self, f: C) -> MaResult<Device<Capt<F>>>
     where
         C: FnMut(CallBackDevice, &[F::StorageUnit]) + Send + 'static,
     {
