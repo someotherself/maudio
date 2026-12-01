@@ -341,7 +341,8 @@ A more robust version of this can use the `PcmRingBuffer`.
     // Allocations inside the device callback should be avoided
     let mut out_buff = vec![0.0; frames * channels as usize];
 
-    let device = builder
+    let mut device = DeviceBuilder::capture()
+        .f32()
         .capture_channels(channels)
         .sample_rate(sample_rate)
         .period_size_frames(frames as u32)
